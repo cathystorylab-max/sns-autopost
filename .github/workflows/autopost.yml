@@ -2,7 +2,7 @@ name: SNS 예약 업로드
 
 on:
   schedule:
-    - cron: "0 */3 * * *"   # 3시간마다 (UTC 0,3,6... = 한국 9,12,15,18,21,24,3,6시)
+    - cron: "17 */3 * * *"   # 예비용(3시간마다). 주 실행은 cron-job.org 가 10분마다 workflow_dispatch 호출
   workflow_dispatch:
     inputs:
       dry_run:
@@ -20,7 +20,7 @@ permissions:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 210   # 다음 실행 전까지 예약 시각을 기다릴 수 있도록
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,7 +41,7 @@ jobs:
           PINTEREST_REFRESH_TOKEN: ${{ secrets.PINTEREST_REFRESH_TOKEN }}
           PINTEREST_BOARD_ID: ${{ secrets.PINTEREST_BOARD_ID }}
           PLATFORMS: instagram,threads,pinterest
-          WINDOW_HOURS: "3"
+          WINDOW_HOURS: "0.17"   # 10분 안에 예약된 건 그 시각까지 대기 후 게시
           MAX_LATE_HOURS: "72"
           DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
       - name: 자동 실행 유지 (60일 무활동 중지 방지)
