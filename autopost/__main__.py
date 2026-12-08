@@ -14,7 +14,7 @@ import sys
 import time
 from datetime import datetime, timedelta
 
-from . import meta, pinterest
+from . import meta, pinterest, x
 from .drive import KST, Drive
 
 LEDGER = "ledger_cloud.json"
@@ -60,6 +60,8 @@ def load_tokens(drive: Drive) -> dict:
 
 
 def publish(drive: Drive, platform: str, media: list, caption: str, tokens: dict) -> str:
+    if platform == "x":
+        return x.post([(m["name"], drive.read_bytes(m["id"])) for m in media], caption)
     if platform == "pinterest":
         imgs = [(m["name"], drive.read_bytes(m["id"])) for m in media
                 if not m["name"].lower().endswith((".mp4", ".mov"))]
@@ -87,6 +89,8 @@ def ready(platform: str) -> bool:
         return bool(os.environ.get("THREADS_USER_ID") and os.environ.get("THREADS_TOKEN"))
     if platform == "pinterest":
         return pinterest.configured()
+    if platform == "x":
+        return x.configured()
     return False
 
 
@@ -131,7 +135,7 @@ def main():
             if not DRY_RUN:
                 time.sleep(wait)
         media, caption = drive.platform_content(pf["id"])
-        if not media and platform != "threads":
+        if not media and platform not in ("threads", "x"):
             print(f"[건너뜀] {folder['name']} / {platform}: 사진·영상 없음")
             ledger[folder["id"]][platform] = {"status": "skipped_no_media", "at": stamp()}
             continue
@@ -141,7 +145,7 @@ def main():
         ledger[folder["id"]][platform] = {"status": "pending", "at": stamp()}
         drive.save_json(LEDGER, ledger)
         try:
-            pid = publish(drive, platform, media, caption, load_tokens(drive) if platform != "pinterest" else {})
+            pid = publish(drive, platform, media, caption, load_tokens(drive) if platform in ("instagram", "threads") else {})
             ledger[folder["id"]][platform] = {"status": "done", "id": pid, "at": stamp()}
             print(f"  완료")
         except Exception as e:
