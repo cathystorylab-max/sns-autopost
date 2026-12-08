@@ -1,0 +1,42 @@
+name: SNS 예약 업로드
+
+on:
+  schedule:
+    - cron: "0 */3 * * *"   # 3시간마다 (UTC 0,3,6... = 한국 9,12,15,18,21,24,3,6시)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "1 이면 게시하지 않고 대상만 출력"
+        default: "0"
+
+concurrency:
+  group: autopost
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 210   # 다음 실행 전까지 예약 시각을 기다릴 수 있도록
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m autopost
+        env:
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+          DRIVE_ROOT_ID: ${{ secrets.DRIVE_ROOT_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
+          PINTEREST_APP_ID: ${{ secrets.PINTEREST_APP_ID }}
+          PINTEREST_APP_SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
+          PINTEREST_REFRESH_TOKEN: ${{ secrets.PINTEREST_REFRESH_TOKEN }}
+          PINTEREST_BOARD_ID: ${{ secrets.PINTEREST_BOARD_ID }}
+          PLATFORMS: instagram,threads,pinterest
+          WINDOW_HOURS: "3"
+          MAX_LATE_HOURS: "72"
+          DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
