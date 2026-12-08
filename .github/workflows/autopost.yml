@@ -13,6 +13,10 @@ concurrency:
   group: autopost
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: write   # 60일 무활동 자동중지 방지용
+
 jobs:
   post:
     runs-on: ubuntu-latest
@@ -40,3 +44,8 @@ jobs:
           WINDOW_HOURS: "3"
           MAX_LATE_HOURS: "72"
           DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
+      - name: 자동 실행 유지 (60일 무활동 중지 방지)
+        if: always()
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/autopost.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
