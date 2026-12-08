@@ -54,13 +54,16 @@ def load_tokens(drive: Drive) -> dict:
                 print(f"[warn] {key} 토큰 갱신 실패(기존 토큰 사용): {e}")
     if changed:
         tok["refreshed_at"] = stamp()
-        drive.save_json(TOKENS, tok)
+        merged = drive.load_json(TOKENS)
+        merged.update(tok)
+        drive.save_json(TOKENS, merged)
         print("토큰 갱신 완료")
     return tok
 
 
 def publish(drive: Drive, platform: str, media: list, caption: str, tokens: dict) -> str:
     if platform == "x":
+        x.login(drive, TOKENS)
         return x.post([(m["name"], drive.read_bytes(m["id"])) for m in media], caption)
     if platform == "pinterest":
         imgs = [(m["name"], drive.read_bytes(m["id"])) for m in media

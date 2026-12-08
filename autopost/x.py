@@ -1,6 +1,7 @@
-"""X (Twitter) API v2 게시 — OAuth 1.0a 사용자 토큰 (종량제 크레딧 필요).
+"""X (Twitter) API v2 게시 — OAuth 2.0 사용자 토큰 (종량제 크레딧 필요).
 
-필요 값: X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET
+필요 값: X_CLIENT_ID, X_CLIENT_SECRET, X_REFRESH_TOKEN(최초 1회)
+refresh token 은 쓸 때마다 새로 바뀌므로 드라이브 _state/tokens.json 의 "x_refresh" 에 저장해 이어 씀.
 사진 최대 4장 또는 영상 1개. 본문은 280(가중치) 이내로 자름 (한글 1자 = 2).
 """
 import os
@@ -8,19 +9,46 @@ import time
 import unicodedata
 
 import requests
-from requests_oauthlib import OAuth1
-
+import requests.auth
 API = "https://api.x.com/2"
 VIDEO_EXT = (".mp4", ".mov")
+_ACCESS = None
 
 
 def configured() -> bool:
-    return all(os.environ.get(k) for k in ("X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_SECRET"))
+    return all(os.environ.get(k) for k in ("X_CLIENT_ID", "X_CLIENT_SECRET", "X_REFRESH_TOKEN"))
+
+
+def login(drive, tokens_file: str):
+    """저장된(없으면 env) refresh token 으로 access token 발급, 새 refresh token 을 드라이브에 저장."""
+    global _ACCESS
+    saved = drive.load_json(tokens_file)
+    refresh = saved.get("x_refresh") or os.environ["X_REFRESH_TOKEN"]
+    r = requests.post(f"{API}/oauth2/token", timeout=30,
+                      auth=(os.environ["X_CLIENT_ID"], os.environ["X_CLIENT_SECRET"]),
+                      data={"grant_type": "refresh_token", "refresh_token": refresh})
+    if r.status_code >= 400 and saved.get("x_refresh") and os.environ.get("X_REFRESH_TOKEN") != refresh:
+        # 저장본이 꼬였으면 Secrets 값으로 한 번 더 시도
+        r = requests.post(f"{API}/oauth2/token", timeout=30,
+                          auth=(os.environ["X_CLIENT_ID"], os.environ["X_CLIENT_SECRET"]),
+                          data={"grant_type": "refresh_token", "refresh_token": os.environ["X_REFRESH_TOKEN"]})
+    data = _check(r)
+    saved = drive.load_json(tokens_file)
+    saved["x_refresh"] = data["refresh_token"]
+    drive.save_json(tokens_file, saved)
+    _ACCESS = data["access_token"]
+
+
+class _Bearer(requests.auth.AuthBase):
+    def __call__(self, r):
+        r.headers["Authorization"] = f"Bearer {_ACCESS}"
+        return r
 
 
 def _auth():
-    return OAuth1(os.environ["X_API_KEY"], os.environ["X_API_SECRET"],
-                  os.environ["X_ACCESS_TOKEN"], os.environ["X_ACCESS_SECRET"])
+    if not _ACCESS:
+        raise RuntimeError("X 로그인 안 됨")
+    return _Bearer()
 
 
 def _check(r):
