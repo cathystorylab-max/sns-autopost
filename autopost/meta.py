@@ -1,9 +1,14 @@
-"""Instagram (Instagram Login 방식) / Threads 공식 API 게시."""
+"""Instagram / Threads 공식 API 게시.
+
+Instagram 토큰: EAA... (비즈니스 통합 로그인, 만료 없음) → graph.facebook.com
+               IGAA... (Instagram 로그인) → graph.instagram.com
+"""
 import time
 
 import requests
 
-IG = "https://graph.instagram.com/v23.0"
+IG_FB = "https://graph.facebook.com/v23.0"
+IG_IG = "https://graph.instagram.com/v23.0"
 TH = "https://graph.threads.net/v1.0"
 
 
@@ -39,6 +44,7 @@ def is_video(name: str) -> bool:
 # ---------------- Instagram ----------------
 def instagram_post(user_id: str, token: str, media: list[tuple[str, str]], caption: str) -> str:
     """media: [(파일명, 공개URL)]. 1개=단일, 2~10개=캐러셀, 영상은 릴스."""
+    IG = _ig_base(token)
     media = media[:10]
     if len(media) == 1:
         name, url = media[0]
@@ -65,8 +71,14 @@ def instagram_post(user_id: str, token: str, media: list[tuple[str, str]], capti
     return _call("POST", f"{IG}/{user_id}/media_publish", creation_id=cid, access_token=token)["id"]
 
 
+def _ig_base(token: str) -> str:
+    return IG_FB if token.startswith("EAA") else IG_IG
+
+
 def instagram_refresh(token: str) -> str:
-    return _call("GET", f"{IG.rsplit('/', 1)[0]}/refresh_access_token",
+    if token.startswith("EAA"):  # 시스템 사용자 토큰: 만료 없음
+        return token
+    return _call("GET", "https://graph.instagram.com/refresh_access_token",
                  grant_type="ig_refresh_token", access_token=token)["access_token"]
 
 
